@@ -7,7 +7,7 @@ Biblioteca C# de abstrações para estruturar aplicações com responsabilidades
 
 ## ✨ Resumo
 
-A Funca incentiva a **separação de conceitos** ao organizar contratos e utilitários em módulos como Containers, Data, Messaging e Shell. Seus tipos funcionais, como `Result<T>` e `Option<T>`, tornam sucesso, falha e ausência de valor explícitos, permitindo compor operações sem depender de exceções, verificações de `null` ou condicionais aninhadas.
+A Funca incentiva a **separação de conceitos** ao organizar contratos e utilitários em módulos como Containers, Data, Messaging e Shell. O tipo funcional `Result<T>` torna sucesso e falha explícitos, permitindo compor operações sem depender de exceções, verificações de `null` ou condicionais aninhadas.
 
 Esse modelo apoia o padrão **Functional Core, Imperative Shell**: mantenha as regras de negócio no núcleo funcional, determinístico e fácil de testar; concentre I/O, persistência, mensageria e demais efeitos no shell imperativo. As abstrações da biblioteca ajudam a definir as fronteiras entre esses conceitos e a conectar as camadas sem acoplá-las a implementações concretas.
 
@@ -24,11 +24,11 @@ Elegant error handling using the Railway pattern (Success/Failure Track):
 - Avoids nested error checks
 - Keeps code clean and readable
 
-### 🎁 Option Pattern
-Work with optional values safely:
-- `Some<T>` / `None<T>` to represent presence/absence of values
-- Chained operations without null checks
-- Prevents `NullReferenceException`
+### ⚡ Async Railway
+The same combinators work across `await` boundaries:
+- `MapAsync`, `BindAsync`, `EnsureAsync` and `TapAsync` accept functions returning `ValueTask` or `Task`
+- `Map`, `Bind`, `Ensure`, `Tap`, `Recover` and `Match` continue a `ValueTask<Result<T>>` or `Task<Result<T>>`
+- The whole pipeline is awaited once, without `IsFail`/`Unwrap` checks between steps
 
 ## 📦 Project Structure
 
@@ -51,7 +51,7 @@ dotnet add package Funca
 
 ### Railway Pattern Example
 ```csharp
-using Funca.Abstractions;
+using Funca.Abstractions.Containers;
 
 var result = Operation1()
     .Bind(output => Operation2(output))
@@ -62,18 +62,19 @@ var result = Operation1()
     );
 ```
 
-### Option Pattern Example
+### Async Railway Example
 ```csharp
-using Funca.Abstractions;
+using Funca.Abstractions.Containers;
 
-var value = GetOptionalValue()
-    .Map(v => TransformValue(v))
-    .Map(v => GetAnotherOption(v))
-    .Match(
-        some => ProcessValue(some),
-        () => HandleNone()
-    );
+public ValueTask<Result<ClienteCriado>> InteractAsync(CriarCliente command, CancellationToken ct)
+    => entrada.PrepararAsync(command, ct)                     // ValueTask<Result<Dados>>
+        .Ensure(dados => dados.Ativo, Error.Invalid("Situacao", "Cliente inativo."))
+        .Bind(dados => Cliente.Criar(ClienteId.Novo(), dados))  // pure core: Result<Cliente>
+        .BindAsync(cliente => gravacao.SalvarAsync(cliente, ct))
+        .Map(ClienteCriado.From);
 ```
+
+`Error.Conflict(...)` (`ErrorType.Conflict`) represents version and concurrency conflicts, usually mapped to HTTP 409.
 
 ## 🧩 Modules
 

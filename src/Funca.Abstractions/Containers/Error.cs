@@ -29,4 +29,6 @@ public readonly record struct Error(string? Key, ErrorType Type, string Message)
     public static Error NotFound(string message = "not found") => Create(ErrorType.NotFound, message);
     public static Error Unauthorized(string message = "unauthorized") => Create(ErrorType.Unauthorized, message);
     public static Error Forbidden(string message = "forbidden") => Create(ErrorType.Forbidden, message);
+    public static Error Conflict(string message = "conflict") => Create(ErrorType.Conflict, message);
+    public static Error Conflict(string key, string message) => Create(key, ErrorType.Conflict, message);
 }
