@@ -38,8 +38,8 @@ public sealed class ResultAsyncTests
             .BindAsync(_ => Never<ValueTask<Result<int>>>())
             .EnsureAsync(_ => Never<ValueTask<bool>>(), Error.Failure())
             .TapAsync(_ => Never<ValueTask>())
-            .Map<int>(_ => throw new InvalidOperationException())
-            .Bind<int>(_ => throw new InvalidOperationException())
+            .Map(_ => Never<int>())
+            .Bind(_ => Never<Result<int>>())
             .Ensure(_ => throw new InvalidOperationException(), Error.Failure())
             .Tap(_ => throw new InvalidOperationException());
 

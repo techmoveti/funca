@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Funca.Abstractions.Containers;
 
 /// <summary>
@@ -7,6 +9,10 @@ namespace Funca.Abstractions.Containers;
 ///         functions and continue an awaited result. <c>*Async</c> operations receive functions that return
 ///         <see cref="ValueTask{TResult}" /> or <see cref="Task{TResult}" />. Every pipeline returns a
 ///         <see cref="ValueTask{TResult}" />, so it can be awaited once at the end.
+///     </para>
+///     <para>
+///         Overloads taking <see cref="Task" />-returning functions have higher overload priority, so an
+///         <c>async</c> lambda (valid for both delegate shapes) binds to them without ambiguity.
 ///     </para>
 /// </summary>
 public static class ResultAsyncModule
@@ -26,6 +32,7 @@ public static class ResultAsyncModule
             return Result<TOut>.Ok(await mapper(SuccessValue(result)).ConfigureAwait(false));
         }
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<TOut>> MapAsync<TOut>(Func<T, Task<TOut>> mapper)
         {
             ArgumentNullException.ThrowIfNull(mapper);
@@ -45,6 +52,7 @@ public static class ResultAsyncModule
             return bound.HasValue ? bound : throw new InvalidOperationException(BinderNotInitialized);
         }
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<TOut>> BindAsync<TOut>(Func<T, Task<Result<TOut>>> binder)
         {
             ArgumentNullException.ThrowIfNull(binder);
@@ -64,6 +72,7 @@ public static class ResultAsyncModule
                 : Result<T>.Fail(error);
         }
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<T>> EnsureAsync(Func<T, Task<bool>> predicate, Error error)
         {
             ArgumentNullException.ThrowIfNull(predicate);
@@ -83,6 +92,7 @@ public static class ResultAsyncModule
             return result;
         }
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<T>> TapAsync(Func<T, Task> action)
         {
             ArgumentNullException.ThrowIfNull(action);
@@ -114,24 +124,28 @@ public static class ResultAsyncModule
         public async ValueTask<Result<TOut>> MapAsync<TOut>(Func<T, ValueTask<TOut>> mapper)
             => await (await task.ConfigureAwait(false)).MapAsync(mapper).ConfigureAwait(false);
 
+        [OverloadResolutionPriority(1)]
         public async ValueTask<Result<TOut>> MapAsync<TOut>(Func<T, Task<TOut>> mapper)
             => await (await task.ConfigureAwait(false)).MapAsync(mapper).ConfigureAwait(false);
 
         public async ValueTask<Result<TOut>> BindAsync<TOut>(Func<T, ValueTask<Result<TOut>>> binder)
             => await (await task.ConfigureAwait(false)).BindAsync(binder).ConfigureAwait(false);
 
+        [OverloadResolutionPriority(1)]
         public async ValueTask<Result<TOut>> BindAsync<TOut>(Func<T, Task<Result<TOut>>> binder)
             => await (await task.ConfigureAwait(false)).BindAsync(binder).ConfigureAwait(false);
 
         public async ValueTask<Result<T>> EnsureAsync(Func<T, ValueTask<bool>> predicate, Error error)
             => await (await task.ConfigureAwait(false)).EnsureAsync(predicate, error).ConfigureAwait(false);
 
+        [OverloadResolutionPriority(1)]
         public async ValueTask<Result<T>> EnsureAsync(Func<T, Task<bool>> predicate, Error error)
             => await (await task.ConfigureAwait(false)).EnsureAsync(predicate, error).ConfigureAwait(false);
 
         public async ValueTask<Result<T>> TapAsync(Func<T, ValueTask> action)
             => await (await task.ConfigureAwait(false)).TapAsync(action).ConfigureAwait(false);
 
+        [OverloadResolutionPriority(1)]
         public async ValueTask<Result<T>> TapAsync(Func<T, Task> action)
             => await (await task.ConfigureAwait(false)).TapAsync(action).ConfigureAwait(false);
     }
@@ -159,24 +173,28 @@ public static class ResultAsyncModule
         public ValueTask<Result<TOut>> MapAsync<TOut>(Func<T, ValueTask<TOut>> mapper)
             => new ValueTask<Result<T>>(task).MapAsync(mapper);
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<TOut>> MapAsync<TOut>(Func<T, Task<TOut>> mapper)
             => new ValueTask<Result<T>>(task).MapAsync(mapper);
 
         public ValueTask<Result<TOut>> BindAsync<TOut>(Func<T, ValueTask<Result<TOut>>> binder)
             => new ValueTask<Result<T>>(task).BindAsync(binder);
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<TOut>> BindAsync<TOut>(Func<T, Task<Result<TOut>>> binder)
             => new ValueTask<Result<T>>(task).BindAsync(binder);
 
         public ValueTask<Result<T>> EnsureAsync(Func<T, ValueTask<bool>> predicate, Error error)
             => new ValueTask<Result<T>>(task).EnsureAsync(predicate, error);
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<T>> EnsureAsync(Func<T, Task<bool>> predicate, Error error)
             => new ValueTask<Result<T>>(task).EnsureAsync(predicate, error);
 
         public ValueTask<Result<T>> TapAsync(Func<T, ValueTask> action)
             => new ValueTask<Result<T>>(task).TapAsync(action);
 
+        [OverloadResolutionPriority(1)]
         public ValueTask<Result<T>> TapAsync(Func<T, Task> action)
             => new ValueTask<Result<T>>(task).TapAsync(action);
     }
