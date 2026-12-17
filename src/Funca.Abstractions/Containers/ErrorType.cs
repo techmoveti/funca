@@ -6,5 +6,6 @@ public enum ErrorType
     Forbidden,
     Invalid,
     NotFound,
-    Unauthorized
+    Unauthorized,
+    Conflict
 }
