@@ -187,6 +187,17 @@ aceitando chave vazia. A igualdade e o hash de `Error` usam os valores expostos 
 - `IDataContext.ExecuteTransactionAsync` para executar um callback assíncrono em uma transação.
 - `EFDbContextWrapper` como base de `DbContext` que implementa `IDataContext`: inicia a transação, executa o
   callback, chama `SaveChangesAsync` e faz o commit. Rejeita uma transação já ativa no contexto.
+- `ExecuteTransactionAsync<T>` para callbacks que devolvem `ValueTask<Result<T>>`: em sucesso, chama
+  `SaveChangesAsync` e faz o commit; em falha, desfaz a transação, inclusive gravações feitas pelo callback, e
+  devolve os erros. Exceções desfazem a transação e são propagadas. Com uma transação já ativa, participa dela
+  sem salvar nem confirmar, e o dono da transação decide.
+
+```csharp
+public ValueTask<Result<ClienteAlterado>> InteractAsync(AlterarCliente command, CancellationToken ct)
+    => db.ExecuteTransactionAsync(token => clientes.CarregarAsync(command.Id, token)
+        .Bind(cliente => cliente.Alterar(command))
+        .Map(ClienteAlterado.De), ct);
+```
 - Para gravação de estados, use as APIs do contexto EF; não há uma abstração genérica de escrita de estados.
 - `GuidModule.Sequential()` para criação de GUID v7.
 

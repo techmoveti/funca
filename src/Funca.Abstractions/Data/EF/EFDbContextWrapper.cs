@@ -28,4 +28,31 @@ public abstract class EFDbContextWrapper : DbContext, IDataContext
         await SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public async ValueTask<Result<T>> ExecuteTransactionAsync<T>(
+        TransactionCallBack<T> callback,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        if (Database.CurrentTransaction is not null)
+            return await callback(cancellationToken);
+
+        await using var transaction =
+            await Database.BeginTransactionAsync(cancellationToken);
+
+        var result = await callback(cancellationToken);
+
+        if (!result.IsOk(out _))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+
+            return result;
+        }
+
+        await SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
 }
