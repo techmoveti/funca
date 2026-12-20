@@ -22,7 +22,7 @@ public static class RequestContextModule
                 @this.UserContext?.UserName,
                 @this.CorrelationId,
                 @event.GetType().Name,
-                JsonSerializer.SerializeToElement(@event));
+                JsonSerializer.SerializeToElement(@event, @event.GetType()));
 
         public EventEnvelopeState WrapEvent<TEvent, TAggregate>(
             Guid aggregateId,

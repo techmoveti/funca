@@ -209,13 +209,31 @@ public ValueTask<Result<ClienteAlterado>> InteractAsync(AlterarCliente command, 
 - `AggregateEventBase<TState>` como base para agregados orientados a eventos. `Emit` aplica o evento e o adiciona
   à lista de pendentes; `Replay` aplica eventos sem adicioná-los à lista. A classe derivada implementa `Apply`.
   `Snapshot` expõe o estado atual, sem criar uma cópia.
+- `Evolve<TState>`, delegate funcional `(TState? estado, IEvent evento) → Result<TState>`, para evoluir o estado sem
+  mutação. Deve ser determinístico.
+- `EventSourcingModule.Replay(eventos, evolve, snapshot)` reconstrói o estado na ordem dos eventos e para na primeira
+  falha; sem snapshot nem eventos, devolve `NotFound`. `ReplayAsync(envelopes, tipos, evolve, snapshot, afterVersion)`
+  faz o mesmo a partir de `IEventStore.LoadAsync`, ignorando envelopes até `afterVersion`.
+- `EventTypes` registra os tipos de evento pelo nome gravado em `EventType` e lê o payload de um envelope com
+  `Read(envelope)`, que devolve `Result<IEvent>`. Tipo desconhecido ou payload ilegível viram `Invalid`; tipo que não
+  implementa `IEvent` ou nome repetido lançam `ArgumentException` na criação.
+
+```csharp
+static readonly EventTypes Tipos = new(typeof(PoliticaDefinida), typeof(PoliticaPublicada));
+
+ValueTask<Result<PoliticaState>> CarregarAsync(Guid id, CancellationToken ct)
+    => EventSourcingModule.ReplayAsync<PoliticaState>(store.LoadAsync(nameof(Politica), id, ct), Tipos,
+        PoliticaEvolver.Evolve,
+        cancellationToken: ct);
+```
 - `IEvent` estende `IMessage` e expõe `Timestamp`.
 - `IEventStore` para append e leitura de envelopes de eventos, com implementação `EFEventStore<TDataContext>`.
 - `EventEnvelopeState` com dados de sequência, versão, tenant, agregado, ator, correlação, tipo do evento e payload
   JSON.
 - `TenantId` e `IRequireTenantPartition` para contratos que exigem particionamento por tenant.
 - `RequestContext.SetTenant` para definir o tenant e `GetTenant` para obtê-lo, lançando exceção quando não estiver
-  definido. `WrapEvent` envelopa eventos com tenant, usuário, correlação e payload JSON; há overload com tipo de
+  definido. `WrapEvent` envelopa eventos com tenant, usuário, correlação e payload JSON, serializado pelo tipo real do
+  evento mesmo quando ele chega como `IEvent`; há overload com tipo de
   agregado explícito e overload genérico `WrapEvent<TEvent, TAggregate>`.
 
 ### Configuração dos stores
