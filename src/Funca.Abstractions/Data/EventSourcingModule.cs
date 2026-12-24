@@ -9,28 +9,39 @@ namespace Funca.Abstractions.Data;
 public delegate Result<TState> Evolve<TState>(TState? state, IEvent @event) where TState : class, IState;
 
 /// <summary>
-///     Maps the <see cref="EventEnvelopeState.EventType" /> written by <c>WrapEvent</c> (the event type name) back to
-///     its CLR type, so stored envelopes can be read as events.
+///     Maps the <see cref="EventEnvelopeState.EventType" /> written by <c>WrapEvent</c> back to its CLR type, so stored
+///     envelopes can be read as events. The constructor uses the CLR type names; <see cref="Named" /> uses explicit ones.
 /// </summary>
 public sealed class EventTypes
 {
     private readonly FrozenDictionary<string, Type> _types;
 
-    public EventTypes(params IEnumerable<Type> types)
+    public EventTypes(params IEnumerable<Type> types) : this(types.Select(type => (type.Name, type)).ToArray())
     {
-        var list = types.ToArray();
+    }
 
-        var notEvent = list.FirstOrDefault(type => !typeof(IEvent).IsAssignableFrom(type));
+    private EventTypes((string Name, Type Type)[] types)
+    {
+        var notEvent = types.FirstOrDefault(entry => !typeof(IEvent).IsAssignableFrom(entry.Type)).Type;
         if (notEvent is not null)
             throw new ArgumentException($"{notEvent.Name} does not implement {nameof(IEvent)}.", nameof(types));
 
-        var duplicated = list.GroupBy(type => type.Name).FirstOrDefault(group => group.Count() > 1);
+        if (types.Any(entry => string.IsNullOrWhiteSpace(entry.Name)))
+            throw new ArgumentException("Event type name must be informed.", nameof(types));
+
+        var duplicated = types.GroupBy(entry => entry.Name).FirstOrDefault(group => group.Count() > 1);
         if (duplicated is not null)
             throw new ArgumentException($"Event type name {duplicated.Key} is registered more than once.",
                 nameof(types));
 
-        _types = list.ToFrozenDictionary(type => type.Name);
+        _types = types.ToFrozenDictionary(entry => entry.Name, entry => entry.Type);
     }
+
+    /// <summary>
+    ///     Registers events by the names informed in <see cref="EventMetadata.Name" />. The same type may have more than
+    ///     one name; a name belongs to a single type.
+    /// </summary>
+    public static EventTypes Named(params IEnumerable<(string Name, Type Type)> types) => new(types.ToArray());
 
     public Result<IEvent> Read(EventEnvelopeState envelope, JsonSerializerOptions? options = null)
     {

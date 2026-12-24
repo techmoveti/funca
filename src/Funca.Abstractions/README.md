@@ -216,7 +216,9 @@ public ValueTask<Result<ClienteAlterado>> InteractAsync(AlterarCliente command, 
   faz o mesmo a partir de `IEventStore.LoadAsync`, ignorando envelopes até `afterVersion`.
 - `EventTypes` registra os tipos de evento pelo nome gravado em `EventType` e lê o payload de um envelope com
   `Read(envelope)`, que devolve `Result<IEvent>`. Tipo desconhecido ou payload ilegível viram `Invalid`; tipo que não
-  implementa `IEvent` ou nome repetido lançam `ArgumentException` na criação.
+  implementa `IEvent` ou nome repetido lançam `ArgumentException` na criação. O construtor usa o nome da classe;
+  `EventTypes.Named(("pedido.criado.v1", typeof(PedidoCriado)), ...)` usa nomes próprios, e a mesma classe pode ter
+  mais de um nome.
 
 ```csharp
 static readonly EventTypes Tipos = new(typeof(PoliticaDefinida), typeof(PoliticaPublicada));
@@ -229,12 +231,21 @@ ValueTask<Result<PoliticaState>> CarregarAsync(Guid id, CancellationToken ct)
 - `IEvent` estende `IMessage` e expõe `Timestamp`.
 - `IEventStore` para append e leitura de envelopes de eventos, com implementação `EFEventStore<TDataContext>`.
 - `EventEnvelopeState` com dados de sequência, versão, tenant, agregado, ator, correlação, tipo do evento e payload
-  JSON.
+  JSON, além de `Id` do evento, `CausationId` (comando ou mensagem de origem) e `RecordedAt` (quando foi gravado;
+  `Timestamp` é quando ocorreu).
 - `TenantId` e `IRequireTenantPartition` para contratos que exigem particionamento por tenant.
 - `RequestContext.SetTenant` para definir o tenant e `GetTenant` para obtê-lo, lançando exceção quando não estiver
   definido. `WrapEvent` envelopa eventos com tenant, usuário, correlação e payload JSON, serializado pelo tipo real do
   evento mesmo quando ele chega como `IEvent`; há overload com tipo de
-  agregado explícito e overload genérico `WrapEvent<TEvent, TAggregate>`.
+  agregado explícito e overload genérico `WrapEvent<TEvent, TAggregate>`. O `Id` é gerado com
+  `GuidModule.Sequential()`. Para informar `Id`, nome do evento, causa ou data de gravação, passe um `EventMetadata`:
+
+```csharp
+var envelope = contexto.WrapEvent<PedidoCriado, Pedido>(id, versao, evento, new EventMetadata
+{
+    Name = "pedido.criado.v1", CausationId = command.Id, RecordedAt = relogio.GetUtcNow()
+});
+```
 
 ### Configuração dos stores
 
@@ -252,6 +263,9 @@ ValueTask<Result<PoliticaState>> CarregarAsync(Guid id, CancellationToken ct)
 - `TenantId` e `IRequireTenantPartition` descrevem o particionamento, mas os stores não aplicam filtros nem validam
   o tenant dos envelopes automaticamente. Em bancos compartilhados, configure o isolamento na aplicação ou no
   modelo EF, por exemplo com filtros globais de consulta, e valide o tenant nas gravações.
+- Ao atualizar da 11.2 para a 11.3, quem já mapeia `EventEnvelopeState` precisa criar as colunas de `Id`,
+  `CausationId` e `RecordedAt` em uma migração, ou ignorá-las no modelo. Mantenha a chave explícita: sem ela, o EF
+  passa a usar `Id` por convenção.
 - Configure no modelo/migração EF o mapeamento de `EventEnvelopeState`, `TenantId` e `Payload`, além dos índices
   necessários. Um índice único por tenant, tipo de agregado, id do agregado e versão pressupõe um evento por versão.
   Se um comando produzir vários eventos, atribua uma versão diferente a cada evento ou defina outra chave única.
