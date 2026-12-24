@@ -86,6 +86,78 @@ public sealed class EventSourcingModuleTests
         Assert.Equal(evento, Tipos.Read(envelope).Unwrap());
     }
 
+    [Fact]
+    public void WrapEvent_uses_the_type_name_and_generates_the_id_by_default()
+    {
+        var primeiro = Contexto().WrapEvent<ValorDepositado, Conta>(ContaId, 2, Deposito(10));
+        var segundo = Contexto().WrapEvent<ValorDepositado, Conta>(ContaId, 3, Deposito(10));
+
+        Assert.Equal(nameof(ValorDepositado), primeiro.EventType);
+        Assert.NotEqual(Guid.Empty, primeiro.Id);
+        Assert.NotEqual(primeiro.Id, segundo.Id);
+        Assert.Null(primeiro.CausationId);
+        Assert.Null(primeiro.RecordedAt);
+    }
+
+    [Fact]
+    public void WrapEvent_records_the_informed_metadata()
+    {
+        var metadata = new EventMetadata
+        {
+            Id = Guid.NewGuid(), Name = "conta.deposito.v1", CausationId = Guid.NewGuid(),
+            RecordedAt = Instante.AddMinutes(5)
+        };
+
+        var envelope = Contexto().WrapEvent<ValorDepositado, Conta>(ContaId, 2, Deposito(10), metadata);
+
+        Assert.Equal(metadata.Id, envelope.Id);
+        Assert.Equal(metadata.Name, envelope.EventType);
+        Assert.Equal(metadata.CausationId, envelope.CausationId);
+        Assert.Equal(metadata.RecordedAt, envelope.RecordedAt);
+        Assert.Equal(Instante, envelope.Timestamp);
+        Assert.Equal(nameof(Conta), envelope.AggregateType);
+    }
+
+    [Theory]
+    [InlineData("conta.deposito.v1")]
+    [InlineData("conta.transferencia-recebida.v1")]
+    public void Named_types_accept_more_than_one_name_for_the_same_event(string nome)
+    {
+        var tipos = EventTypes.Named(
+            ("conta.deposito.v1", typeof(ValorDepositado)),
+            ("conta.transferencia-recebida.v1", typeof(ValorDepositado)));
+        var envelope = Contexto().WrapEvent<ValorDepositado, Conta>(ContaId, 2, Deposito(10),
+            new EventMetadata { Name = nome });
+
+        Assert.Equal(Deposito(10), tipos.Read(envelope).Unwrap());
+    }
+
+    [Fact]
+    public void Named_types_do_not_read_the_type_name()
+    {
+        var tipos = EventTypes.Named(("conta.deposito.v1", typeof(ValorDepositado)));
+
+        Assert.True(tipos.Read(Envelope(Deposito(10), 1)).IsFail(out var errors));
+        Assert.Equal(nameof(EventEnvelopeState.EventType), errors.Errors.Single().Key);
+    }
+
+    [Fact]
+    public void Named_types_reject_non_events_blank_and_duplicated_names()
+    {
+        Assert.Throws<ArgumentException>(() => EventTypes.Named(("texto.v1", typeof(string))));
+        Assert.Throws<ArgumentException>(() => EventTypes.Named((" ", typeof(ContaAberta))));
+        Assert.Throws<ArgumentException>(() => EventTypes.Named(
+            ("conta.v1", typeof(ContaAberta)), ("conta.v1", typeof(ValorDepositado))));
+    }
+
+    private static RequestContext Contexto()
+    {
+        var contexto = new RequestContext();
+        contexto.SetTenant(new TenantId("tenant"));
+
+        return contexto;
+    }
+
     private static Result<Conta> Aplicar(Conta? conta, IEvent evento) => (conta, evento) switch
     {
         (null, ContaAberta aberta) => Result<Conta>.Ok(new Conta(aberta.Id, 0, 1)),
